@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springdoc.core.annotations.ParameterObject;
 
 import in.coderkerdos.ticketservice.dto.CreateTicketRequest;
 import in.coderkerdos.ticketservice.dto.TicketResponse;
@@ -57,12 +58,12 @@ public class TicketController {
     //         ? ticketService.list(pageable)
     //         : ticketService.l
     //     }
-        
+
     @GetMapping
-    public Page<TicketResponse> list(Pageable pageable){
+    public Page<TicketResponse> list(
+            @ParameterObject Pageable pageable) {
         return ticketService.list(pageable);
     }
-
 
 
     @PatchMapping("/{id}/status")
