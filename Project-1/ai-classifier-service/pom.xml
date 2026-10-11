@@ -12,7 +12,7 @@
     </parent>
 
     <groupId>in.codekerdos</groupId>
-    <artifactId>week-01-ai-classifier-service</artifactId>
+    <artifactId>ai-classifier-service</artifactId>
     <version>1.0-SNAPSHOT</version>
     <name>CodeKerdos Week 1 - AI Classifier Service</name>
     <description>Project #1 — AI Support Ticket Router: Groq-backed ticket classifier</description>

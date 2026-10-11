@@ -9,7 +9,7 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>in.coderkerdos</groupId>
-    <artifactId>week-01-ticket-service</artifactId>
+    <artifactId>ticket-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name/>
     <description/>
