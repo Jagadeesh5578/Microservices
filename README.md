@@ -230,22 +230,69 @@ cd Project-1/ticket-service
 ./mvnw spring-boot:run
 ```
 
+## Interactive API Documentation
+
+Both services expose interactive Swagger/OpenAPI documentation via Springdoc:
+
+### AI Classifier Service Swagger UI
+
+Once the classifier service is running on port `8090`:
+
+```
+http://localhost:8090/swagger-ui.html
+```
+
+**API Docs (JSON):**
+
+```
+http://localhost:8090/v3/api-docs
+```
+
+### Ticket Service Swagger UI
+
+Once the ticket service is running on port `8080`:
+
+```
+http://localhost:8080/swagger-ui.html
+```
+
+**API Docs (JSON):**
+
+```
+http://localhost:8080/v3/api-docs
+```
+
+These UIs allow you to explore, test, and invoke all available endpoints directly from your browser.
+
 ## API Reference
 
 ### AI Classifier Service
 
 #### POST `/api/classify`
 
-Request example:
+Classifies a support ticket based on subject and description.
+
+**Request:**
+
+```bash
+curl -X POST http://localhost:8090/api/classify \
+  -H "Content-Type: application/json" \
+  -d '{
+    "subject": "Password reset issue",
+    "description": "I updated my password but I still cannot access my account. The system rejects my credentials and I need help urgently."
+  }'
+```
+
+**Request Body:**
 
 ```json
 {
-  "subject": "Password reset issue",
-  "description": "I updated my password but I still cannot access my account. The system rejects my credentials and I need help urgently."
+  "subject": "string",
+  "description": "string"
 }
 ```
 
-Response example:
+**Response (200 OK):**
 
 ```json
 {
@@ -255,54 +302,285 @@ Response example:
   "suggestedTeam": "ACCOUNT_MANAGEMENT"
 }
 ```
+
+**Supported Values:**
+
+| Field | Allowed Values |
+|-------|---|
+| intent | `BILLING`, `TECHNICAL_ISSUE`, `ACCOUNT_ACCESS`, `FEATURE_REQUEST`, `GENERAL_INQUIRY` |
+| sentiment | `POSITIVE`, `NEUTRAL`, `NEGATIVE` |
+| priority | `LOW`, `MEDIUM`, `HIGH`, `URGENT` |
+| suggestedTeam | `BILLING_TEAM`, `TECHNICAL_SUPPORT`, `ACCOUNT_MANAGEMENT`, `PRODUCT_TEAM`, `GENERAL_SUPPORT` |
 
 ### Ticket Service
 
 #### POST `/api/tickets`
 
-Create a new ticket.
+Create a new ticket. The system automatically calls the classifier and enriches the ticket with classification metadata.
 
-Request example:
+**Request:**
+
+```bash
+curl -X POST http://localhost:8080/api/tickets \
+  -H "Content-Type: application/json" \
+  -d '{
+    "subject": "Cannot access my premium features",
+    "description": "I was charged for the premium plan but my account still shows as free tier. Please help me regain access to my features.",
+    "requesterEmail": "user@example.com"
+  }'
+```
+
+**Request Body:**
 
 ```json
 {
-  "subject": "Password reset issue",
-  "description": "I updated my password but I still cannot access my account. The system rejects my credentials and I need help urgently.",
-  "requesterEmail": "user@example.com"
+  "subject": "string",
+  "description": "string",
+  "requesterEmail": "string"
 }
 ```
 
-Example response:
+**Response (201 CREATED):**
 
 ```json
 {
   "id": 1,
-  "subject": "Password reset issue",
-  "description": "I updated my password but I still cannot access my account. The system rejects my credentials and I need help urgently.",
+  "subject": "Cannot access my premium features",
+  "description": "I was charged for the premium plan but my account still shows as free tier. Please help me regain access to my features.",
   "requesterEmail": "user@example.com",
   "status": "OPEN",
-  "intent": "ACCOUNT_ACCESS",
+  "intent": "BILLING",
   "sentiment": "NEGATIVE",
   "priority": "HIGH",
-  "suggestedTeam": "ACCOUNT_MANAGEMENT"
+  "suggestedTeam": "BILLING_TEAM"
 }
 ```
 
 #### GET `/api/tickets`
 
-Returns paginated tickets.
+Retrieve paginated list of tickets.
+
+**Request:**
+
+```bash
+curl -X GET "http://localhost:8080/api/tickets?page=0&size=20" \
+  -H "Accept: application/json"
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| page | integer | Page number (0-indexed) |
+| size | integer | Number of tickets per page (default: 20) |
+
+**Response (200 OK):**
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "subject": "Cannot access my premium features",
+      "description": "I was charged for the premium plan but my account still shows as free tier.",
+      "requesterEmail": "user@example.com",
+      "status": "OPEN",
+      "intent": "BILLING",
+      "sentiment": "NEGATIVE",
+      "priority": "HIGH",
+      "suggestedTeam": "BILLING_TEAM"
+    }
+  ],
+  "pageable": {
+    "pageNumber": 0,
+    "pageSize": 20,
+    "totalElements": 1,
+    "totalPages": 1,
+    "first": true,
+    "last": true
+  }
+}
+```
 
 #### GET `/api/tickets/{id}`
 
-Returns a single ticket by ID.
+Retrieve a single ticket by ID.
+
+**Request:**
+
+```bash
+curl -X GET http://localhost:8080/api/tickets/1 \
+  -H "Accept: application/json"
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "id": 1,
+  "subject": "Cannot access my premium features",
+  "description": "I was charged for the premium plan but my account still shows as free tier.",
+  "requesterEmail": "user@example.com",
+  "status": "OPEN",
+  "intent": "BILLING",
+  "sentiment": "NEGATIVE",
+  "priority": "HIGH",
+  "suggestedTeam": "BILLING_TEAM"
+}
+```
 
 #### PATCH `/api/tickets/{id}/status`
 
-Updates the status of a ticket.
+Update the status of a ticket.
+
+**Request:**
+
+```bash
+curl -X PATCH http://localhost:8080/api/tickets/1/status \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "RESOLVED"
+  }'
+```
+
+**Request Body:**
+
+```json
+{
+  "status": "string"
+}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "id": 1,
+  "subject": "Cannot access my premium features",
+  "description": "I was charged for the premium plan but my account still shows as free tier.",
+  "requesterEmail": "user@example.com",
+  "status": "RESOLVED",
+  "intent": "BILLING",
+  "sentiment": "NEGATIVE",
+  "priority": "HIGH",
+  "suggestedTeam": "BILLING_TEAM"
+}
+```
 
 #### DELETE `/api/tickets/{id}`
 
-Deletes a ticket.
+Delete a ticket.
+
+**Request:**
+
+```bash
+curl -X DELETE http://localhost:8080/api/tickets/1
+```
+
+**Response (204 NO CONTENT):**
+
+Empty response body.
+
+## Demo: Complete Workflow Example
+
+Below is a complete example demonstrating the end-to-end workflow:
+
+### Step 1: Start Services
+
+```bash
+# Terminal 1: Start classifier service
+cd Project-1/ai-classifier-service
+./mvnw spring-boot:run
+
+# Terminal 2: Start ticket service
+cd Project-1/ticket-service
+./mvnw spring-boot:run
+```
+
+### Step 2: Create a Ticket
+
+```bash
+curl -X POST http://localhost:8080/api/tickets \
+  -H "Content-Type: application/json" \
+  -d '{
+    "subject": "API rate limit exceeded",
+    "description": "My application is hitting the API rate limit after only a few requests. This is blocking my integration tests.",
+    "requesterEmail": "dev@company.com"
+  }'
+```
+
+**Expected Response:**
+
+```json
+{
+  "id": 1,
+  "subject": "API rate limit exceeded",
+  "description": "My application is hitting the API rate limit after only a few requests. This is blocking my integration tests.",
+  "requesterEmail": "dev@company.com",
+  "status": "OPEN",
+  "intent": "TECHNICAL_ISSUE",
+  "sentiment": "NEGATIVE",
+  "priority": "MEDIUM",
+  "suggestedTeam": "TECHNICAL_SUPPORT"
+}
+```
+
+### Step 3: Retrieve the Ticket
+
+```bash
+curl -X GET http://localhost:8080/api/tickets/1
+```
+
+### Step 4: Update Ticket Status
+
+```bash
+curl -X PATCH http://localhost:8080/api/tickets/1/status \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "IN_PROGRESS"
+  }'
+```
+
+### Step 5: List All Tickets
+
+```bash
+curl -X GET "http://localhost:8080/api/tickets?page=0&size=10"
+```
+
+## Demo Screenshots
+
+### Swagger UI - Ticket Service
+
+The Ticket Service exposes interactive API documentation at `http://localhost:8080/swagger-ui.html`:
+
+- All ticket endpoints are listed with clear descriptions
+- Try-it-out functionality allows direct API testing
+- Request/response schemas are displayed for reference
+- Easy parameter input for pagination and filtering
+
+### H2 Database Console
+
+For local development, view the in-memory database at `http://localhost:8080/h2-console`:
+
+```
+JDBC URL: jdbc:h2:mem:ticketdb
+Username: sa
+Password: (empty)
+```
+
+This console allows you to:
+- Browse ticket records
+- Execute SQL queries
+- inspect table schemas
+- verify persisted classification metadata
+
+### Swagger UI - Classifier Service
+
+The AI Classifier Service exposes its documentation at `http://localhost:8090/swagger-ui.html`:
+
+- POST `/api/classify` endpoint
+- Direct testing of the LLM classification
+- Real-time response inspection
 
 ## Database Configuration
 
@@ -323,6 +601,28 @@ password: (empty)
 ```
 
 PostgreSQL settings are included for non-development or staging profiles.
+
+## Health Check and Metrics
+
+Both services expose health and metrics endpoints via Spring Actuator:
+
+### Classifier Service Health
+
+```bash
+curl http://localhost:8090/actuator/health
+```
+
+### Ticket Service Health
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+### Metrics
+
+```bash
+curl http://localhost:8080/actuator/metrics
+```
 
 ## Client-Facing Product Summary
 
