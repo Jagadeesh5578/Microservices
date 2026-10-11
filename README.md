@@ -1,160 +1,189 @@
 # Microservices
 
-This repository contains a small Java/Spring Boot microservices project for an AI-powered support ticket workflow. It demonstrates how a ticketing service can enrich tickets using an LLM-based classifier before storing them in a database.
+AI-powered support ticket classification platform built with Java and Spring Boot. This repository contains a two-service microservice architecture where a ticketing service captures customer issues, calls an AI classifier service to determine intent, sentiment, priority, and the best team, and persists the enriched ticket data for further processing.
 
 ## Overview
 
-The project is organized into two main services under `Project-1`:
+The solution is designed as a lightweight reference implementation for ticket triage automation. It demonstrates how to combine:
 
-- `ticket-service`: manages ticket records and exposes REST APIs for ticket creation, retrieval, status updates, and deletion.
-- `ai-classifier-service`: receives a support ticket subject and description and returns a classification containing intent, sentiment, priority, and a recommended team.
-
-Together, these services simulate a real-world ticket triage workflow where customer issues are classified before routing to the correct support team.
+- Spring Boot microservices
+- REST APIs for service-to-service communication
+- WebClient-based integration
+- JPA persistence
+- AI-assisted classification using Spring AI and Groq-compatible APIs
 
 ## Architecture
 
 ```text
-+-------------------+        HTTP        +---------------------------+
-| Ticket Service    | -----------------> | AI Classifier Service     |
-| - CRUD tickets   |                    | - Groq / Spring AI LLM   |
-| - WebClient call  |                    | - Ticket classification   |
-| - H2/Postgres     |                    | - /api/classify          |
-+-------------------+                    +---------------------------+
+┌──────────────────────┐      HTTP / REST      ┌────────────────────────────┐
+│ Ticket Service       │ --------------------> │ AI Classifier Service      │
+│ - Stores tickets     │                       │ - Classifies tickets      │
+│ - Exposes REST API   │                       │ - Uses LLM via Spring AI  │
+│ - Calls classifier   │                       │ - Returns structured data │
+│ - H2/PostgreSQL      │                       │ - /api/classify           │
+└──────────────────────┘                       └────────────────────────────┘
 ```
 
-The `ticket-service` calls the classifier via `WebClient`, stores the result in the database, and exposes endpoints for ticket operations.
+### Service Responsibilities
 
-## Services
+1. `ticket-service`
+   - Manages ticket lifecycle operations
+   - Creates and stores tickets
+   - Calls the AI classifier for enrichment
+   - Supports listing, fetching, updating status, and deleting tickets
 
-### 1) AI Classifier Service
+2. `ai-classifier-service`
+   - Accepts ticket subject and description
+   - Uses a language model to classify the request
+   - Returns normalized values for:
+     - `intent`
+     - `sentiment`
+     - `priority`
+     - `suggestedTeam`
 
-Location: `Project-1/ai-classifier-service`
-
-Responsibilities:
-- Accepts a ticket payload with subject and description.
-- Builds a classification prompt for the LLM.
-- Returns a structured classification response:
-  - `intent`
-  - `sentiment`
-  - `priority`
-  - `suggestedTeam`
-
-Tech stack:
-- Java 17
-- Spring Boot 3.4.1
-- Spring AI
-- Groq/OpenAI-compatible endpoint
-- Springdoc OpenAPI
-
-Ports:
-- default: `8090`
-
-### 2) Ticket Service
-
-Location: `Project-1/ticket-service`
-
-Responsibilities:
-- Creates, lists, looks up, updates, and deletes tickets.
-- Sends ticket content to the classifier service.
-- Saves the response fields onto the ticket entity.
-- Supports H2 in-memory storage by default.
-
-Tech stack:
-- Java 17
-- Spring Boot 4.1.1 (project setup)
-- Spring Data JPA
-- Spring Web
-- Spring WebFlux / WebClient
-- H2 database
-- PostgreSQL support available
-
-Ports:
-- default: `8080`
-- H2 console: `http://localhost:8080/h2-console`
-
-## Project Structure
+## Repository Structure
 
 ```text
 Microservices/
 ├── Project-1/
 │   ├── ai-classifier-service/
-│   │   ├── src/main/java/
-│   │   ├── src/main/resources/
+│   │   ├── src/
 │   │   ├── pom.xml
-│   │   └── mvnw
+│   │   ├── mvnw
+│   │   ├── mvnw.cmd
+│   │   └── .mvn/
 │   └── ticket-service/
-│       ├── src/main/java/
-│       ├── src/main/resources/
+│       ├── src/
 │       ├── pom.xml
-│       └── mvnw
+│       ├── mvnw
+│       ├── mvnw.cmd
+│       └── .mvn/
 ├── .gitignore
-└── README.md
+├── README.md
+└── .idea/
 ```
+
+## Tech Stack
+
+### AI Classifier Service
+
+- Java 17
+- Spring Boot 3.4.1
+- Spring AI
+- Groq/OpenAI-compatible API
+- Spring Validation
+- Springdoc OpenAPI
+- Resilience4j
+
+### Ticket Service
+
+- Java 17
+- Spring Boot
+- Spring Web
+- Spring WebFlux / WebClient
+- Spring Data JPA
+- Hibernate
+- H2 database (default)
+- PostgreSQL support available
+- Spring Actuator
 
 ## Prerequisites
 
-- Java 17+
-- Maven or the included Maven wrapper (`./mvnw`)
-- A Groq API key for the AI classifier
+Before running the services, ensure you have:
+
+- Java 17 or later
+- Maven 3.9+
+- A Groq API key (or an OpenAI-compatible endpoint configured for the AI service)
+- Optional: Docker or PostgreSQL if you want to run outside the default in-memory mode
 
 ## Configuration
 
 ### AI Classifier Service
 
-The classifier service reads the Groq API key from an environment variable:
+The service reads the API key from the `GROQ_API_KEY` environment variable.
 
 ```bash
-export GROQ_API_KEY=your-groq-api-key
+export GROQ_API_KEY=your_groq_api_key
 ```
 
-The service uses:
-- `https://api.groq.com/openai`
-- model: `openai/gpt-oss-120b`
+Configuration is defined in:
+
+- `Project-1/ai-classifier-service/src/main/resources/application.yaml`
+
+Relevant settings:
+
+```yaml
+server:
+  port: 8090
+
+spring:
+  ai:
+    openai:
+      api-key: ${GROQ_API_KEY}
+      base-url: https://api.groq.com/openai
+      chat:
+        options:
+          model: openai/gpt-oss-120b
+```
 
 ### Ticket Service
 
-The ticket service is configured with the classifier service base URL:
+The ticket service calls the classifier over HTTP and is configured using the classifier base URL.
+
+Configuration is defined in:
+
+- `Project-1/ticket-service/src/main/resources/application.yml`
+
+Relevant settings:
 
 ```yaml
+server:
+  port: 8080
+
 app:
   classifier-service:
     base-url: ${CLASSIFIER_SERVICE_BASE_URL:http://localhost:8090}
 ```
 
-You can override it with:
+Default profiles:
 
-```bash
-export CLASSIFIER_SERVICE_BASE_URL=http://localhost:8090
-```
+- `h2` profile: local in-memory database
+- `postgres` profile: PostgreSQL-backed deployment profile
 
-## Run the Services
+## Quick Start
 
-### Start the AI classifier service
+### 1. Start the AI Classifier Service
 
 ```bash
 cd Project-1/ai-classifier-service
 ./mvnw spring-boot:run
 ```
 
-### Start the ticket service
+The service starts on port `8090`.
+
+### 2. Start the Ticket Service
 
 ```bash
 cd Project-1/ticket-service
 ./mvnw spring-boot:run
 ```
 
-## API Endpoints
+The service starts on port `8080`.
+
+## API Reference
 
 ### AI Classifier Service
 
 #### POST `/api/classify`
 
-Request body example:
+Classifies a support ticket based on the provided subject and description.
+
+Request body:
 
 ```json
 {
-  "subject": "Cannot login to my account",
-  "description": "I reset my password, but the app still says my credentials are invalid."
+  "subject": "Password reset issue",
+  "description": "I changed my password but still cannot log in to the web portal. The app keeps returning an invalid credentials error."
 }
 ```
 
@@ -173,13 +202,31 @@ Example response:
 
 #### POST `/api/tickets`
 
-Request body example:
+Create a new ticket.
+
+Request body:
 
 ```json
 {
-  "subject": "Cannot login to my account",
-  "description": "I reset my password, but the app still says my credentials are invalid.",
+  "subject": "Password reset issue",
+  "description": "I changed my password but still cannot log in to the web portal.",
   "requesterEmail": "user@example.com"
+}
+```
+
+Example response:
+
+```json
+{
+  "id": 1,
+  "subject": "Password reset issue",
+  "description": "I changed my password but still cannot log in to the web portal.",
+  "requesterEmail": "user@example.com",
+  "status": "OPEN",
+  "intent": "ACCOUNT_ACCESS",
+  "sentiment": "NEGATIVE",
+  "priority": "HIGH",
+  "suggestedTeam": "ACCOUNT_MANAGEMENT"
 }
 ```
 
@@ -189,7 +236,7 @@ Returns paginated tickets.
 
 #### GET `/api/tickets/{id}`
 
-Returns a ticket by ID.
+Returns a single ticket by ID.
 
 #### PATCH `/api/tickets/{id}/status`
 
@@ -199,29 +246,60 @@ Updates the status of a ticket.
 
 Deletes a ticket.
 
-## Example Workflow
+## Database
 
-1. Start both services.
-2. Create a ticket using the ticket service.
-3. The ticket service calls the AI classifier service.
-4. The classifier identifies the ticket intent, priority, sentiment, and best team.
-5. The ticket is saved with AI-generated metadata.
+The ticket service defaults to the H2 in-memory database for local development.
 
-## Notes
+H2 console:
 
-- The default database for the ticket service is H2 and is intended for local development/testing.
-- PostgreSQL is also configured in the application properties for alternate environments.
-- This repository is a learning/demo project that demonstrates microservice integration and AI-assisted support operations.
+```text
+http://localhost:8080/h2-console
+```
+
+JDBC connection details:
+
+```text
+jdbc:h2:mem:ticketdb
+username: sa
+password: (empty)
+```
+
+PostgreSQL configuration is also included in the YAML file for non-local environments.
+
+## Operational Notes
+
+- The classifier service is a single dependency of the ticket service and is invoked synchronously via `WebClient`.
+- The AI response is directly mapped into the ticket entity fields to support routing and prioritization.
+- The system is best suited for demonstration, internal tooling, or learning scenarios before adding enterprise-grade resiliency patterns.
+
+## Security and Production Readiness Considerations
+
+This repository is a solid learning project, but it is not yet production-hardened. Recommended follow-ups include:
+
+- Add authentication and authorization for public-facing APIs
+- externalize secrets using Vault, AWS Secrets Manager, or Kubernetes Secrets
+- configure retry, circuit breaking, and timeouts for downstream AI service calls
+- add structured logging and tracing
+- use a persistent database for production workloads
+- add containerization and orchestration via Docker / Kubernetes
+- add API gateway and rate limiting
+- add integration tests and contract tests
+- secure the Groq API key and enforce environment-based configuration
 
 ## License
 
-This project does not currently declare a repository license in the codebase, so it is best to confirm licensing before production use or redistribution.
+This repository does not declare a license in the project metadata. If this project is intended for external use or distribution, add an appropriate license file and license header before publishing.
 
-## Future Improvements
+## Conclusion
 
-- Add Docker Compose for running both services together.
-- Add OpenAPI contract documentation for better API discoverability.
-- Add security and authentication.
-- Add Kafka or message-based eventing for asynchronous processing.
-- Add a real database layer for staging/production deployment.
+This repository demonstrates a practical microservice pattern for AI-powered support ticket triage. It highlights how a traditional ticket system can be enhanced with LLM-based classification to reduce manual triage effort and speed up support workflows.
+
+## Related Files
+
+- `Project-1/ticket-service/src/main/java/.../controller/TicketController.java`
+- `Project-1/ticket-service/src/main/java/.../service/TicketService.java`
+- `Project-1/ticket-service/src/main/java/.../client/ClassifierClient.java`
+- `Project-1/ai-classifier-service/src/main/java/.../service/TicketClassifierService.java`
+- `Project-1/ai-classifier-service/src/main/resources/application.yaml`
+- `Project-1/ticket-service/src/main/resources/application.yml`
 
